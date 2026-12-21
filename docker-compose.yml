@@ -1,0 +1,60 @@
+x-healthcheck: &healthcheck
+  test:
+    - CMD
+    - python
+    - -c
+    - "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['PORT'] + '/health', timeout=2).close()"
+  interval: 10s
+  timeout: 5s
+  retries: 5
+
+services:
+  task_service:
+    build: ./task_service
+    ports:
+      - "127.0.0.1:${TASK_PORT}:${TASK_PORT}"
+    environment:
+      PORT: ${TASK_PORT}
+      DB_PATH: ${TASK_DB_PATH}
+      NOTIFICATION_URL: ${NOTIFICATION_URL}
+      AUDIT_URL: ${AUDIT_URL}
+    volumes:
+      - "${TASK_DATA_DIR}:/data"
+    depends_on:
+      notification_service:
+        condition: service_healthy
+      audit_service:
+        condition: service_healthy
+    healthcheck: *healthcheck
+    networks:
+      - bank_net
+
+  notification_service:
+    build: ./notification_service
+    ports:
+      - "127.0.0.1:${NOTIFICATION_PORT}:${NOTIFICATION_PORT}"
+    environment:
+      PORT: ${NOTIFICATION_PORT}
+      DB_PATH: ${NOTIFICATION_DB_PATH}
+    volumes:
+      - "${NOTIFICATION_DATA_DIR}:/data"
+    healthcheck: *healthcheck
+    networks:
+      - bank_net
+
+  audit_service:
+    build: ./audit_service
+    ports:
+      - "127.0.0.1:${AUDIT_PORT}:${AUDIT_PORT}"
+    environment:
+      PORT: ${AUDIT_PORT}
+      DB_PATH: ${AUDIT_DB_PATH}
+    volumes:
+      - "${AUDIT_DATA_DIR}:/data"
+    healthcheck: *healthcheck
+    networks:
+      - bank_net
+
+networks:
+  bank_net:
+    driver: bridge
